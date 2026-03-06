@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>RPG 역사 탐험: 아테네 폴리스</title>
+    <style>
+        :root { --gold: #d4af37; --blue: #1e3a5f; --paper: #fdf5e6; --danger: #e74c3c; }
+        body { font-family: 'Malgun Gothic', sans-serif; background: #222; margin: 0; display: flex; justify-content: center; align-items: center; height: 100vh; overflow: hidden; }
+        
+        /* 게임 컨테이너 */
+        #game-box {
+            width: 1024px; height: 600px;
+            background-image: url('athens_bg.jpg');
+            background-size: cover; background-position: center;
+            border: 8px solid var(--gold); border-radius: 15px;
+            position: relative; box-shadow: 0 0 50px rgba(0,0,0,0.8);
+        }
+
+        /* 상단 상태바 */
+        #status-bar {
+            position: absolute; top: 0; left: 0; width: 100%; height: 50px;
+            background: rgba(30, 58, 95, 0.9); display: flex; align-items: center;
+            justify-content: space-around; color: white; font-weight: bold; border-bottom: 3px solid var(--gold); z-index: 10;
+        }
+
+        /* 탐험 지점 (마커) */
+        .marker {
+            position: absolute; width: 50px; height: 50px;
+            background: rgba(255, 255, 255, 0.8); border: 3px solid var(--blue);
+            border-radius: 50%; cursor: pointer; display: flex; justify-content: center;
+            align-items: center; font-weight: bold; font-size: 20px; transition: 0.3s;
+        }
+        .marker:hover { transform: scale(1.2); background: var(--gold); color: white; }
+        .marker.cleared { background: #27ae60; border-color: #fff; pointer-events: none; }
+        .marker.cleared::after { content: '✔'; position: absolute; top: -10px; right: -10px; color: #fff; font-size: 20px; }
+
+        /* 마커 위치 설정 */
+        #loc-1 { top: 240px; left: 480px; } /* 아크로폴리스 */
+        #loc-2 { top: 400px; left: 350px; } /* 아고라 */
+        #loc-3 { top: 350px; left: 600px; } /* 민주주의 */
+        #loc-4 { top: 150px; left: 750px; } /* 페르시아 전쟁 */
+        #loc-5 { top: 180px; left: 250px; } /* 문화와 철학 */
+
+        /* 퀴즈 모달 창 */
+        #quiz-modal {
+            display: none; position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%); width: 450px;
+            background: var(--paper); padding: 30px; border-radius: 20px;
+            border: 6px double var(--gold); z-index: 100; box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+        }
+        .option {
+            display: block; width: 100%; margin: 12px 0; padding: 15px;
+            background: white; border: 1px solid #ccc; border-radius: 10px;
+            cursor: pointer; font-size: 16px; transition: 0.2s;
+        }
+        .option:hover { background: #f1c40f; transform: translateX(5px); }
+
+        /* 결과 화면 */
+        #overlay { display: none; position: absolute; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 200; color: white; text-align: center; padding-top: 200px; }
+    </style>
+</head>
+<body>
+
+<div id="game-box">
+    <div id="status-bar">
+        <span>👤 이름: 아테네 탐험가</span>
+        <span>❤️ 체력: <span id="hp">100</span></span>
+        <span>🏆 정복한 구역: <span id="cleared-count">0</span> / 5</span>
+    </div>
+
+    <div id="loc-1" class="marker" onclick="startZone(0)">1</div>
+    <div id="loc-2" class="marker" onclick="startZone(1)">2</div>
+    <div id="loc-3" class="marker" onclick="startZone(2)">3</div>
+    <div id="loc-4" class="marker" onclick="startZone(3)">4</div>
+    <div id="loc-5" class="marker" onclick="startZone(4)">5</div>
+
+    <div id="quiz-modal">
+        <h2 id="m-title" style="margin-top:0; color:var(--blue);">구역 탐험</h2>
+        <p id="m-step" style="font-weight:bold; color:var(--danger);"></p>
+        <h3 id="m-question">질문 내용</h3>
+        <div id="m-options"></div>
+    </div>
+
+    <div id="overlay">
+        <h1 id="result-text">축하합니다!</h1>
+        <button onclick="location.reload()" style="padding:15px 30px; font-size:20px; cursor:pointer;">다시 도전</button>
+    </div>
+</div>
+
+<script>
+    const quizData = [
+        { name: "아크로폴리스 (종교/요새)", questions: [
+            { q: "언덕 꼭대기에 위치한 아테나 여신의 신전은?", a: ["파르테논 신전", "제우스 신전", "콜로세움"], c: 0 },
+            { q: "아크로폴리스는 평소에는 신전이지만, 전쟁 시에는?", a: ["시장", "요새(성채)", "농장"], c: 1 },
+            { q: "'아크로(Acro)'라는 그리스어의 뜻은?", a: ["낮은", "넓은", "높은"], c: 2 }
+        ]},
+        { name: "아고라 (광장/정치)", questions: [
+            { q: "시민들이 토론하고 시장이 열리던 광장은?", a: ["아고라", "포럼", "판테온"], c: 0 },
+            { q: "아고라에서 민주주의 발전을 위해 주로 한 것은?", a: ["잠자기", "자유로운 토론", "사냥"], c: 1 },
+            { q: "오늘날 '광장 공포증'의 어원이 된 곳은?", a: ["아크로", "데모스", "아고라"], c: 2 }
+        ]},
+        { name: "민주주의 발전 (정치)", questions: [
+            { q: "독재자의 등장을 막기 위한 아테네의 투표법은?", a: ["도편 추방제", "비밀 투표", "호적제"], c: 0 },
+            { q: "거주지 중심 부족제로 개혁을 단행한 인물은?", a: ["솔론", "클레이스테네스", "페리클레스"], c: 1 },
+            { q: "아테네 민주정의 전성기를 이끈 지도자는?", a: ["알렉산드로스", "페리클레스", "레오니다스"], c: 1 }
+        ]},
+        { name: "페르시아 전쟁 (국가 위기)", questions: [
+            { q: "전령이 승전보를 전하려 달렸던 전투는?", a: ["살라미스", "마라톤", "테르모필레"], c: 1 },
+            { q: "좁은 해협에서 해군이 페르시아를 격파한 해전은?", a: ["살라미스 해전", "노량 해전", "포에니 전쟁"], c: 0 },
+            { q: "전쟁 후 아테네를 중심으로 맺은 해상 동맹은?", a: ["펠로폰네소스", "델로스", "나토"], c: 1 }
+        ]},
+        { name: "문화와 철학 (지혜)", questions: [
+            { q: "'너 자신을 알라'고 말한 철학자는?", a: ["소크라테스", "플라톤", "아리스토텔레스"], c: 0 },
+            { q: "그리스 예술이 추구한 핵심 가치는?", a: ["무질서", "화려함", "조화와 균형"], c: 2 },
+            { q: "페르시아 전쟁사를 기록한 '역사의 아버지'는?", a: ["헤로도토스", "투키디데스", "호메로스"], c: 0 }
+        ]}
+    ];
+
+    let zoneIdx = 0, qIdx = 0, hp = 100, clearedCount = 0;
+    let clearedZones = [false, false, false, false, false];
+
+    function startZone(i) {
+        if(clearedZones[i]) return;
+        zoneIdx = i; qIdx = 0;
+        showQuiz();
+    }
+
+    function showQuiz() {
+        const zone = quizData[zoneIdx];
+        const q = zone.questions[qIdx];
+        document.getElementById('quiz-modal').style.display = 'block';
+        document.getElementById('m-title').innerText = zone.name;
+        document.getElementById('m-step').innerText = `남은 미션: ${3 - qIdx}문제`;
+        document.getElementById('m-question').innerText = q.q;
+        
+        const optBox = document.getElementById('m-options');
+        optBox.innerHTML = '';
+        q.a.forEach((t, idx) => {
+            const b = document.createElement('button');
+            b.className = 'option';
+            b.innerText = t;
+            b.onclick = () => checkAnswer(idx);
+            optBox.appendChild(b);
+        });
+    }
+
+    function checkAnswer(idx) {
+        const zone = quizData[zoneIdx];
+        if(idx === zone.questions[qIdx].c) {
+            alert("정답입니다! 구역 점령에 한 발 더 다가갔습니다.");
+            qIdx++;
+            if(qIdx >= 3) {
+                alert(`${zone.name} 구역을 정복했습니다!`);
+                clearedZones[zoneIdx] = true;
+                clearedCount++;
+                document.getElementById(`loc-${zoneIdx+1}`).classList.add('cleared');
+                document.getElementById('quiz-modal').style.display = 'none';
+                updateStatus();
+            } else showQuiz();
+        } else {
+            alert("틀렸습니다! 체력이 10 감소합니다.");
+            hp -= 10;
+            updateStatus();
+            if(hp <= 0) endGame(false);
+        }
+    }
+
+    function updateStatus() {
+        document.getElementById('hp').innerText = hp;
+        document.getElementById('cleared-count').innerText = clearedCount;
+        if(clearedCount === 5) endGame(true);
+    }
+
+    function endGame(win) {
+        const overlay = document.getElementById('overlay');
+        const text = document.getElementById('result-text');
+        overlay.style.display = 'block';
+        text.innerText = win ? "🎉 축하합니다! 진정한 아테네의 주인이 되셨습니다!" : "💀 안타깝군요... 시민 자격 획득에 실패했습니다.";
+    }
+</script>
+</body>
+</html>
